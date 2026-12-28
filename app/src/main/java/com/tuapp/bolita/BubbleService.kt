@@ -2,7 +2,11 @@ package com.tuapp.bolita
 
 import android.app.Service
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -19,13 +23,15 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 class BubbleService : Service() {
 
     private lateinit var windowManager: WindowManager
-    private lateinit var rootLayout: LinearLayout
-    private lateinit var params: WindowManager.LayoutParams
-    private var isMenuOpen = false
+    private lateinit var bubbleView: ImageView
+    private lateinit var menuContainer: LinearLayout
+    private lateinit var bubbleParams: WindowManager.LayoutParams
+    private lateinit var menuParams: WindowManager.LayoutParams
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -39,201 +45,305 @@ class BubbleService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+        val sizePx = dp(65)
+        bubbleView = ImageView(this).apply {
+            setImageBitmap(crearIconoAk47Neon(sizePx))
+        }
+
+        bubbleParams = WindowManager.LayoutParams(
+            sizePx,
+            sizePx,
             layoutFlag,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
-        )
-        params.gravity = Gravity.TOP or Gravity.START
-        params.x = 0
-        params.y = 250
-
-        // Contenedor principal horizontal (Bolita a la izquierda + Panel a la derecha)
-        rootLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 30
+            y = 250
         }
 
-        // 1. BOLITA FLOTANTE CIRCULAR CON AK-47 ROJO NEÓN
-        val bubbleIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_bolita_ak)
-            val sizePx = dpToPx(60)
-            layoutParams = LinearLayout.LayoutParams(sizePx, sizePx)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
+        menuContainer = construirMenuFlotante()
+        menuContainer.visibility = View.GONE
 
-        // 2. PANEL DEL MENÚ (Estilo oscuro como en tu captura)
-        val menuPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14))
-            val bg = GradientDrawable().apply {
-                setColor(Color.parseColor("#2B2B2B"))
-                setStroke(dpToPx(2), Color.parseColor("#FF073A"))
-                cornerRadius = dpToPx(10).toFloat()
-            }
-            background = bg
-            layoutParams = LinearLayout.LayoutParams(dpToPx(270), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = dpToPx(6)
-            }
-        }
-
-        // Encabezado con JOANNKA
-        menuPanel.addView(crearTexto("Creado Por JOANNKA", "#FFD700", 15f, true))
-        menuPanel.addView(crearTexto("Data De Compra: 99/99/9999", "#FFD700", 14f, true))
-        menuPanel.addView(crearTexto("Vendedor: JOANNKA", "#FFD700", 14f, true))
-        menuPanel.addView(crearTexto("Status: Online", "#00E676", 14f, true))
-
-        // Separador AIMBOT
-        val sepAimbot = crearTexto("---------AIMBOT---------", "#FF1744", 15f, true).apply {
+        menuParams = WindowManager.LayoutParams(
+            dp(275),
+            dp(360),
+            layoutFlag,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dpToPx(10), 0, dpToPx(10))
         }
-        menuPanel.addView(sepAimbot)
 
-        // Opciones con Switch dentro de ScrollView
-        val scrollOpciones = ScrollView(this).apply {
+        windowManager.addView(bubbleView, bubbleParams)
+        windowManager.addView(menuContainer, menuParams)
+
+        configurarToquesBolita()
+    }
+
+    private fun crearIconoAk47Neon(size: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val center = size / 2f
+
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#55FF0033")
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(center, center, center, glowPaint)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#140408")
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(center, center, center * 0.85f, bgPaint)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FF0033")
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2.5f).toFloat()
+            setShadowLayer(8f, 0f, 0f, Color.parseColor("#FF0033"))
+        }
+        canvas.drawCircle(center, center, center * 0.85f, borderPaint)
+
+        val akPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FF1A40")
+            style = Paint.Style.FILL
+            setShadowLayer(6f, 0f, 0f, Color.parseColor("#FF0033"))
+        }
+
+        val s = size / 100f
+        val akPath = Path().apply {
+            moveTo(14 * s, 58 * s)
+            lineTo(30 * s, 48 * s)
+            lineTo(34 * s, 45 * s)
+            lineTo(60 * s, 45 * s)
+            lineTo(63 * s, 42 * s)
+            lineTo(88 * s, 42 * s)
+            lineTo(88 * s, 45 * s)
+            lineTo(72 * s, 45 * s)
+            lineTo(70 * s, 48 * s)
+            lineTo(60 * s, 48 * s)
+            lineTo(56 * s, 54 * s)
+            lineTo(46 * s, 54 * s)
+            lineTo(44 * s, 64 * s)
+            lineTo(39 * s, 64 * s)
+            lineTo(41 * s, 54 * s)
+            lineTo(32 * s, 54 * s)
+            lineTo(17 * s, 66 * s)
+            close()
+
+            moveTo(49 * s, 54 * s)
+            lineTo(55 * s, 54 * s)
+            quadTo(58 * s, 64 * s, 63 * s, 72 * s)
+            lineTo(57 * s, 75 * s)
+            quadTo(52 * s, 66 * s, 49 * s, 54 * s)
+            close()
+
+            moveTo(60 * s, 42 * s)
+            lineTo(75 * s, 42 * s)
+            lineTo(75 * s, 40 * s)
+            lineTo(84 * s, 40 * s)
+            lineTo(84 * s, 37 * s)
+            lineTo(86 * s, 37 * s)
+            lineTo(86 * s, 42 * s)
+            close()
+        }
+        canvas.drawPath(akPath, akPaint)
+
+        return bitmap
+    }
+        private fun construirMenuFlotante(): LinearLayout {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EA262626"))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(2), Color.parseColor("#FF0033"))
+            }
+        }
+
+        val scrollView = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dpToPx(160)
+                0,
+                1f
             )
         }
-        val listaOpciones = LinearLayout(this).apply {
+
+        val lista = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, dp(6), 0)
         }
 
-        listaOpciones.addView(crearOpcionSwitch("Aimbot 100% HS"))
-        listaOpciones.addView(crearOpcionSwitch("Balas Magicas"))
+        lista.addView(crearTexto("Creado Por JOANNKA", "#FFD700", 13f))
+        lista.addView(crearTexto("Data De Compra: 99/99/9999", "#FFD700", 13f))
+        lista.addView(crearTexto("Vendedor: JOANNKA", "#FFD700", 13f))
 
-        // Opción Aimspot con Slider (SeekBar)
-        val txtAimspot = crearTexto("Aimspot: 0", "#FFFFFF", 15f, true).apply {
-            setPadding(0, dpToPx(8), 0, dpToPx(2))
-        }
-        val sliderAimspot = SeekBar(this).apply {
-            max = 100
-            progress = 15
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    txtAimspot.text = "Aimspot: $progress"
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-        }
-        listaOpciones.addView(txtAimspot)
-        listaOpciones.addView(sliderAimspot)
+        val statusRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        statusRow.addView(crearTexto("Status: ", "#FFD700", 13f))
+        statusRow.addView(crearTexto("Online", "#00FF44", 13f))
+        lista.addView(statusRow)
 
-        scrollOpciones.addView(listaOpciones)
-        menuPanel.addView(scrollOpciones)
+        lista.addView(crearTituloSeccion("---------AIMBOT---------"))
+        lista.addView(crearSwitch("Aimbot 100% HS"))
+        lista.addView(crearSwitch("Balas Magicas"))
+        lista.addView(crearSlider("Aimspot", 0, 100, ""))
+        lista.addView(crearSlider("Aim - Fov", 0, 360, ""))
+        lista.addView(crearSwitch("Aim - Por Tiro"))
+        lista.addView(crearSwitch("Aim - Por Mira"))
+        lista.addView(crearSwitch("Aim - FOV BAIXO"))
 
-        // Pie del menú (Botón CLOSE + Usuario/Vendedor JOANNKA)
-        val footerLayout = LinearLayout(this).apply {
+        lista.addView(crearTituloSeccion("-----------ESP-----------"))
+        lista.addView(crearSwitch("ESP Name"))
+        lista.addView(crearSwitch("ESP Name + Fly"))
+
+        lista.addView(crearTituloSeccion("-------REGEDIT FILES-------"))
+        lista.addView(crearSwitch("Armas AR"))
+        lista.addView(crearSwitch("Armas SMG"))
+        lista.addView(crearSwitch("Aimlock File 35%"))
+
+        lista.addView(crearTituloSeccion("-----AUTO/UP/RANK-----"))
+        lista.addView(crearSwitch("50% HeadShot"))
+        lista.addView(crearSwitch("AimKill"))
+        lista.addView(crearSwitch("AntiLag"))
+        lista.addView(crearSlider("Fly Altura: 1m - 6m", 1, 6, "m"))
+        lista.addView(crearSlider("Fly Speed: 1x - 10x", 1, 10, "x"))
+        lista.addView(crearSwitch("Auto Change Wepons"))
+
+        scrollView.addView(lista)
+        root.addView(scrollView)
+
+        val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dpToPx(12), 0, 0)
+            setPadding(0, dp(8), 0, 0)
         }
 
         val btnClose = Button(this).apply {
             text = "CLOSE"
             setTextColor(Color.BLACK)
-            setBackgroundColor(Color.parseColor("#D3D3D3"))
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setBackgroundColor(Color.parseColor("#CCCCCC"))
             setOnClickListener {
-                isMenuOpen = false
-                menuPanel.visibility = View.GONE
+                menuContainer.visibility = View.GONE
+                bubbleView.visibility = View.VISIBLE
             }
         }
 
-        val infoFooter = LinearLayout(this).apply {
+        val creditos = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(10), 0, 0, 0)
+            setPadding(dp(12), 0, 0, 0)
         }
-        infoFooter.addView(crearTexto("USUARIO: JOANNKA", "#111111", 12f, true))
-        infoFooter.addView(crearTexto("VENDEDOR: JOANNKA", "#111111", 12f, true))
+        creditos.addView(crearTexto("USUARIO: JOANNKA", "#FFFFFF", 11f))
+        creditos.addView(crearTexto("VENDEDOR: JOANNKA", "#FFFFFF", 11f))
 
-        footerLayout.addView(btnClose)
-        footerLayout.addView(infoFooter)
-        menuPanel.addView(footerLayout)
+        footer.addView(btnClose)
+        footer.addView(creditos)
+        root.addView(footer)
 
-        // Armar vista final
-        rootLayout.addView(bubbleIcon)
-        rootLayout.addView(menuPanel)
-
-        // Movimiento y toque de la bolita flotante
-        bubbleIcon.setOnTouchListener(object : View.OnTouchListener {
-            private var initialX = 0
-            private var initialY = 0
-            private var initialTouchX = 0f
-            private var initialTouchY = 0f
-
-            override fun onTouch(v: View, event: MotionEvent): Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        initialX = params.x
-                        initialY = params.y
-                        initialTouchX = event.rawX
-                        initialTouchY = event.rawY
-                        return true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        params.x = initialX + (event.rawX - initialTouchX).toInt()
-                        params.y = initialY + (event.rawY - initialTouchY).toInt()
-                        windowManager.updateViewLayout(rootLayout, params)
-                        return true
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        val diffX = Math.abs(event.rawX - initialTouchX)
-                        val diffY = Math.abs(event.rawY - initialTouchY)
-                        if (diffX < 10 && diffY < 10) {
-                            isMenuOpen = !isMenuOpen
-                            menuPanel.visibility = if (isMenuOpen) View.VISIBLE else View.GONE
-                        }
-                        return true
-                    }
-                }
-                return false
-            }
-        })
-
-        windowManager.addView(rootLayout, params)
+        return root
     }
 
-    private fun crearTexto(texto: String, colorHex: String, sizeSp: Float, negrita: Boolean): TextView {
+    private fun crearTexto(texto: String, colorHex: String, sizeSp: Float): TextView {
         return TextView(this).apply {
             text = texto
             setTextColor(Color.parseColor(colorHex))
             textSize = sizeSp
-            if (negrita) setTypeface(null, Typeface.BOLD)
-            setPadding(0, dpToPx(2), 0, dpToPx(2))
+            typeface = Typeface.DEFAULT_BOLD
         }
     }
 
-    private fun crearOpcionSwitch(titulo: String): LinearLayout {
-        val fila = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dpToPx(6), 0, dpToPx(6))
+    private fun crearTituloSeccion(titulo: String): TextView {
+        return TextView(this).apply {
+            text = titulo
+            setTextColor(Color.parseColor("#FF1A1A"))
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(6))
         }
-        val label = crearTexto(titulo, "#FFFFFF", 15f, true).apply {
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val sw = Switch(this)
-        fila.addView(label)
-        fila.addView(sw)
-        return fila
     }
 
-    private fun dpToPx(dp: Int): Int {
-        return (dp * resources.displayMetrics.density).toInt()
+    private fun crearSwitch(nombre: String): Switch {
+        return Switch(this).apply {
+            text = nombre
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(4), 0, dp(4))
+            setOnCheckedChangeListener { _, isChecked ->
+                val estado = if (isChecked) "Activado" else "Desactivado"
+                Toast.makeText(this@BubbleService, "$nombre: $estado", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
+
+    private fun crearSlider(nombre: String, min: Int, max: Int, sufijo: String): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+
+        val label = crearTexto("$nombre ($min$sufijo)", "#FFFFFF", 13f)
+        val seekBar = SeekBar(this).apply {
+            this.max = max - min
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val valorActual = min + progress
+                    label.text = "$nombre ($valorActual$sufijo)"
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+
+        box.addView(label)
+        box.addView(seekBar)
+        return box
+    }
+
+    private fun configurarToquesBolita() {
+        var initialX = 0
+        var initialY = 0
+        var initialTouchX = 0f
+        var initialTouchY = 0f
+
+        bubbleView.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = bubbleParams.x
+                    initialY = bubbleParams.y
+                    initialTouchX = event.rawX
+                    initialTouchY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    bubbleParams.x = initialX + (event.rawX - initialTouchX).toInt()
+                    bubbleParams.y = initialY + (event.rawY - initialTouchY).toInt()
+                    windowManager.updateViewLayout(bubbleView, bubbleParams)
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (Math.abs(event.rawX - initialTouchX) < 10 && Math.abs(event.rawY - initialTouchY) < 10) {
+                        bubbleView.visibility = View.GONE
+                        menuContainer.visibility = View.VISIBLE
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun dp(valor: Int): Int = (valor * resources.displayMetrics.density).toInt()
+    private fun dp(valor: Float): Int = (valor * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
         super.onDestroy()
-        if (::rootLayout.isInitialized) {
-            windowManager.removeView(rootLayout)
-        }
+        if (::bubbleView.isInitialized) windowManager.removeView(bubbleView)
+        if (::menuContainer.isInitialized) windowManager.removeView(menuContainer)
     }
 }
