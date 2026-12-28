@@ -275,6 +275,11 @@ class BubbleService : Service() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(4), 0, dp(4))
             setOnCheckedChangeListener { _, isChecked ->
+                if (nombre == "ESP Name") {
+                    ConfiguracionJuego.mostrarNombres = isChecked
+                } else {
+                    ConfiguracionJuego.modoDebugActivo = isChecked
+                }
                 val estado = if (isChecked) "Activado" else "Desactivado"
                 Toast.makeText(this@BubbleService, "$nombre: $estado", Toast.LENGTH_SHORT).show()
             }
@@ -294,6 +299,12 @@ class BubbleService : Service() {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                     val valorActual = min + progress
                     label.text = "$nombre ($valorActual$sufijo)"
+
+                    if (nombre.contains("Fly Speed")) {
+                        ConfiguracionJuego.velocidadJugador = valorActual.toFloat()
+                    } else if (nombre.contains("Fly Altura")) {
+                        ConfiguracionJuego.alturaSalto = valorActual.toFloat()
+                    }
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {}
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
