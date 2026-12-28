@@ -1,4 +1,5 @@
-package com.tu.paquete // <-- MANTÉN AQUÍ EL NOMBRE DE TU PAQUETE ORIGINAL
+package com.tuapp.bolita
+
 
 import android.app.Service
 import android.content.Intent
